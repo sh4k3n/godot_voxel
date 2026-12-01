@@ -31,6 +31,8 @@ namespace zylann::voxel {
 
 namespace {
 
+MeshBlockTask::ColliderBuilder g_collider_builder = nullptr;
+
 struct CubicAreaInfo {
 	int edge_size; // In data blocks
 	int mesh_block_size_factor;
@@ -606,18 +608,25 @@ void MeshBlockTask::build_mesh() {
 		_has_mesh_resource = false;
 	}
 
-#if defined(ZN_GODOT) && defined(MODULE_JOLT_PHYSICS_ENABLED)
+#if defined(ZN_GODOT)
 	if (build_collider) {
 		const PackedVector3Array faces =
 				make_collision_faces_from_mesher_output(_surfaces_output, **meshing_dependency->mesher);
 		if (faces.size() >= 3) {
 			_collision_shape.instantiate();
-			JoltPhysicsServer3D *jolt = JoltPhysicsServer3D::get_singleton();
-			Dictionary shape_data;
-			shape_data["faces"] = faces;
-			shape_data["backface_collision"] = false;
-			jolt->shape_set_data(_collision_shape->get_rid(), shape_data);
-			jolt->shape_prebuild(_collision_shape->get_rid());
+			if (g_collider_builder != nullptr) {
+				g_collider_builder(_collision_shape->get_rid(), faces);
+			}
+#ifdef MODULE_JOLT_PHYSICS_ENABLED
+			else {
+				JoltPhysicsServer3D *jolt = JoltPhysicsServer3D::get_singleton();
+				Dictionary shape_data;
+				shape_data["faces"] = faces;
+				shape_data["backface_collision"] = false;
+				jolt->shape_set_data(_collision_shape->get_rid(), shape_data);
+				jolt->shape_prebuild(_collision_shape->get_rid());
+			}
+#endif
 			_collision_shape->set_faces(faces);
 		}
 	}
@@ -627,11 +636,18 @@ void MeshBlockTask::build_mesh() {
 }
 
 bool MeshBlockTask::can_build_collider_in_thread() {
+	if (g_collider_builder != nullptr) {
+		return true;
+	}
 #if defined(ZN_GODOT) && defined(MODULE_JOLT_PHYSICS_ENABLED)
 	return JoltPhysicsServer3D::get_singleton() != nullptr;
 #else
 	return false;
 #endif
+}
+
+void MeshBlockTask::set_collider_builder(ColliderBuilder p_builder) {
+	g_collider_builder = p_builder;
 }
 
 TaskPriority MeshBlockTask::get_priority() {

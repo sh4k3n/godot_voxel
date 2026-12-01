@@ -47,6 +47,9 @@ public:
 
 	static bool can_build_collider_in_thread();
 
+	typedef void (*ColliderBuilder)(RID p_shape, const PackedVector3Array &p_faces);
+	static void set_collider_builder(ColliderBuilder p_builder);
+
 #ifdef VOXEL_ENABLE_GPU
 	void set_gpu_results(StdVector<GenerateBlockGPUTaskResult> &&results) override;
 #endif
