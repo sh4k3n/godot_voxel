@@ -9,14 +9,6 @@
 // #include "../util/string/format.h" // Debug
 #include "../engine/voxel_engine.h"
 
-
-#if defined(ZN_GODOT)
-#include "modules/modules_enabled.gen.h"
-#ifdef MODULE_JOLT_PHYSICS_ENABLED
-#include "modules/jolt_physics/jolt_physics_server_3d.h"
-#endif
-#endif
-
 #ifdef VOXEL_ENABLE_SMOOTH_MESHING
 #include "../engine/detail_rendering/render_detail_texture_task.h"
 #include "../meshers/transvoxel/transvoxel_cell_iterator.h"
@@ -617,16 +609,6 @@ void MeshBlockTask::build_mesh() {
 			if (g_collider_builder != nullptr) {
 				g_collider_builder(_collision_shape->get_rid(), faces);
 			}
-#ifdef MODULE_JOLT_PHYSICS_ENABLED
-			else {
-				JoltPhysicsServer3D *jolt = JoltPhysicsServer3D::get_singleton();
-				Dictionary shape_data;
-				shape_data["faces"] = faces;
-				shape_data["backface_collision"] = false;
-				jolt->shape_set_data(_collision_shape->get_rid(), shape_data);
-				jolt->shape_prebuild(_collision_shape->get_rid());
-			}
-#endif
 			_collision_shape->set_faces(faces);
 		}
 	}
@@ -636,14 +618,7 @@ void MeshBlockTask::build_mesh() {
 }
 
 bool MeshBlockTask::can_build_collider_in_thread() {
-	if (g_collider_builder != nullptr) {
-		return true;
-	}
-#if defined(ZN_GODOT) && defined(MODULE_JOLT_PHYSICS_ENABLED)
-	return JoltPhysicsServer3D::get_singleton() != nullptr;
-#else
-	return false;
-#endif
+	return g_collider_builder != nullptr;
 }
 
 void MeshBlockTask::set_collider_builder(ColliderBuilder p_builder) {
